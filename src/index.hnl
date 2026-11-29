@@ -3,30 +3,6 @@
 --- -> s'`, `kv_map.get(s,k)` — state is explicit data, not ambient module
 --- state like `kv`/`kv_hashmap` (which stay native). Pure `.hnl` over
 --- `obj.*` substrate + record field access.
-cap "kv_map.new"
-cap "kv_map.set"
-cap "kv_map.get"
-cap "kv_map.has"
-cap "kv_map.remove"
-cap "kv_map.clear"
-cap "kv_map.size"
-cap "kv_map.keys"
-op "kv_map.new" : () ~> Value
-  guarantee: True
-op "kv_map.set" : (Value * Value * Value) ~> Value
-  guarantee: True
-op "kv_map.get" : (Value * Value) ~> Value
-  guarantee: True
-op "kv_map.has" : (Value * Value) ~> Value
-  guarantee: True
-op "kv_map.remove" : (Value * Value) ~> Value
-  guarantee: True
-op "kv_map.clear" : Value ~> Value
-  guarantee: True
-op "kv_map.size" : Value ~> Value
-  guarantee: True
-op "kv_map.keys" : Value ~> Value
-  guarantee: True
 
 from "obj" import * as obj
 
@@ -52,18 +28,27 @@ drop_k := (xs, k) ~> while { xs: xs, out: [] } {
   }
 }
 
-export new := () ~> ({})
+lookup := (entries, k) ~> while { xs: entries, found: false, val: null } {
+  [xs, found, val] ~> match xs {
+    []: { out: if found { val } else { error.raise("kv_map.get: missing key") } },
+    [e, ...t]: { state: { xs: t,
+                          found: if e[0] == k { true } else { found },
+                          val: if e[0] == k { e[1] } else { val } } }
+  }
+}
 
-export set := (s, k, v) ~> obj.set(s, k, v)
+export new: () ~> Value := () ~> ({})
 
-export get := (s, k) ~> s[k]
+export set: (Value * Value * Value) ~> Value := (s, k, v) ~> obj.set(s, k, v)
 
-export has := (s, k) ~> hit(obj.keys(s), k)
+export get: (Value * Value) ~> Value := (s, k) ~> lookup(obj.entries(s), k)
 
-export remove := (s, k) ~> obj.from_entries(drop_k(obj.entries(s), k))
+export has: (Value * Value) ~> Value := (s, k) ~> hit(obj.keys(s), k)
 
-export clear := (s) ~> ({})
+export remove: (Value * Value) ~> Value := (s, k) ~> obj.from_entries(drop_k(obj.entries(s), k))
 
-export size := (s) ~> len(obj.keys(s))
+export clear: Value ~> Value := (s) ~> ({})
 
-export keys := (s) ~> obj.keys(s)
+export size: Value ~> Value := (s) ~> len(obj.keys(s))
+
+export keys: Value ~> Value := (s) ~> obj.keys(s)
